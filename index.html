@@ -1,0 +1,860 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>S&P 500 Analysis Dashboard</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #0d1117;
+      --surface: #161b22;
+      --surface2: #1c2230;
+      --border: #30363d;
+      --accent: #58a6ff;
+      --accent2: #3fb950;
+      --accent3: #f78166;
+      --accent4: #d2a679;
+      --text: #e6edf3;
+      --text-muted: #8b949e;
+      --up: #3fb950;
+      --down: #f78166;
+      --radius: 12px;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      line-height: 1.6;
+      min-height: 100vh;
+    }
+
+    /* ── Header ── */
+    header {
+      background: linear-gradient(135deg, #0d1117 0%, #1a2236 50%, #0d1117 100%);
+      border-bottom: 1px solid var(--border);
+      padding: 24px 32px;
+      display: flex;
+      align-items: center;
+      gap: 16px;
+    }
+    header .logo {
+      width: 44px; height: 44px;
+      background: linear-gradient(135deg, var(--accent), #a371f7);
+      border-radius: 10px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 20px; font-weight: 800; color: #fff;
+      flex-shrink: 0;
+    }
+    header h1 { font-size: 1.5rem; font-weight: 700; letter-spacing: -0.3px; }
+    header p  { color: var(--text-muted); font-size: 0.85rem; }
+    .header-badge {
+      margin-left: auto;
+      background: rgba(63,185,80,.15);
+      border: 1px solid rgba(63,185,80,.35);
+      color: var(--up);
+      padding: 4px 12px;
+      border-radius: 20px;
+      font-size: 0.75rem;
+      font-weight: 600;
+      letter-spacing: 0.5px;
+      text-transform: uppercase;
+    }
+
+    /* ── Layout ── */
+    main { max-width: 1200px; margin: 0 auto; padding: 32px 24px; }
+    section { margin-bottom: 48px; }
+    .section-title {
+      font-size: 1.1rem;
+      font-weight: 700;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      margin-bottom: 20px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .section-title::before {
+      content: '';
+      display: inline-block;
+      width: 4px; height: 18px;
+      background: var(--accent);
+      border-radius: 2px;
+    }
+
+    /* ── Cards ── */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 24px;
+    }
+    .card-grid {
+      display: grid;
+      gap: 16px;
+    }
+    .card-grid.cols-3 { grid-template-columns: repeat(3, 1fr); }
+    .card-grid.cols-4 { grid-template-columns: repeat(4, 1fr); }
+    .card-grid.cols-2 { grid-template-columns: repeat(2, 1fr); }
+
+    /* ── Snapshot ── */
+    .snapshot-main {
+      background: linear-gradient(135deg, #161b22 0%, #1c2532 100%);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 32px;
+      display: flex;
+      align-items: center;
+      gap: 32px;
+      margin-bottom: 16px;
+    }
+    .snapshot-index-name {
+      font-size: 0.8rem;
+      text-transform: uppercase;
+      letter-spacing: 1.5px;
+      color: var(--text-muted);
+      margin-bottom: 6px;
+    }
+    .snapshot-price {
+      font-size: 3rem;
+      font-weight: 800;
+      letter-spacing: -2px;
+      line-height: 1;
+      color: var(--text);
+    }
+    .snapshot-change {
+      display: flex;
+      gap: 12px;
+      margin-top: 10px;
+      flex-wrap: wrap;
+    }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 4px 10px;
+      border-radius: 6px;
+      font-size: 0.85rem;
+      font-weight: 600;
+    }
+    .badge.up   { background: rgba(63,185,80,.15); color: var(--up); }
+    .badge.down { background: rgba(247,129,102,.15); color: var(--down); }
+    .badge.neutral { background: rgba(88,166,255,.15); color: var(--accent); }
+    .snapshot-divider {
+      width: 1px; height: 80px;
+      background: var(--border);
+      flex-shrink: 0;
+    }
+    .snapshot-meta { display: flex; flex-direction: column; gap: 8px; }
+    .meta-row { display: flex; gap: 24px; flex-wrap: wrap; }
+    .meta-item label { font-size: 0.75rem; color: var(--text-muted); display: block; }
+    .meta-item span  { font-size: 0.95rem; font-weight: 600; }
+
+    .stat-card { text-align: center; padding: 20px; }
+    .stat-card .label { font-size: 0.78rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.8px; margin-bottom: 8px; }
+    .stat-card .value { font-size: 1.6rem; font-weight: 700; }
+    .stat-card .sub   { font-size: 0.8rem; color: var(--text-muted); margin-top: 4px; }
+
+    /* ── Historical ── */
+    .hist-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 16px;
+      margin-bottom: 16px;
+    }
+    .hist-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px;
+    }
+    .hist-card .period { font-size: 0.75rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 1px; }
+    .hist-card .then-price { font-size: 1.1rem; font-weight: 600; margin-top: 4px; }
+    .hist-card .change-pct  { font-size: 1.8rem; font-weight: 800; margin-top: 6px; }
+    .hist-card .change-pts  { font-size: 0.82rem; color: var(--text-muted); margin-top: 2px; }
+
+    .chart-container {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 24px;
+    }
+    .chart-container canvas { max-height: 320px; }
+    .chart-title { font-size: 0.85rem; color: var(--text-muted); margin-bottom: 16px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.8px; }
+
+    /* ── Calculator ── */
+    .calc-layout {
+      display: grid;
+      grid-template-columns: 340px 1fr;
+      gap: 20px;
+      align-items: start;
+    }
+    .calc-input-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 24px;
+    }
+    .calc-input-card h3 { font-size: 0.95rem; font-weight: 700; margin-bottom: 4px; }
+    .calc-input-card p  { font-size: 0.82rem; color: var(--text-muted); margin-bottom: 20px; }
+
+    .input-group { margin-bottom: 20px; }
+    .input-group label { display: block; font-size: 0.8rem; color: var(--text-muted); margin-bottom: 6px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; }
+    .input-wrap {
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+    .input-prefix {
+      position: absolute;
+      left: 12px;
+      color: var(--text-muted);
+      font-size: 1.1rem;
+      font-weight: 600;
+      pointer-events: none;
+    }
+    input[type="number"] {
+      width: 100%;
+      padding: 12px 12px 12px 30px;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      color: var(--text);
+      font-size: 1.1rem;
+      font-weight: 600;
+      outline: none;
+      transition: border-color .2s;
+    }
+    input[type="number"]:focus { border-color: var(--accent); }
+    input[type="number"]::-webkit-inner-spin-button { -webkit-appearance: none; }
+
+    .calc-btn {
+      width: 100%;
+      padding: 13px;
+      background: linear-gradient(135deg, var(--accent), #a371f7);
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      font-size: 0.95rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: opacity .2s, transform .1s;
+      letter-spacing: 0.3px;
+    }
+    .calc-btn:hover  { opacity: 0.9; }
+    .calc-btn:active { transform: scale(0.98); }
+
+    .calc-results {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 14px;
+    }
+    .result-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px;
+      text-align: center;
+      transition: border-color .2s;
+    }
+    .result-card:hover { border-color: var(--accent); }
+    .result-card .scenario { font-size: 0.72rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 1px; margin-bottom: 8px; }
+    .result-card .invested-at { font-size: 0.8rem; color: var(--text-muted); margin-bottom: 6px; }
+    .result-card .result-value { font-size: 1.55rem; font-weight: 800; }
+    .result-card .result-gain  { font-size: 0.85rem; font-weight: 600; margin-top: 6px; }
+    .result-card .result-pct   { font-size: 0.8rem; color: var(--text-muted); margin-top: 2px; }
+    .result-card.highlight { border-color: rgba(88,166,255,.4); background: rgba(88,166,255,.05); }
+
+    /* ── Projections ── */
+    .proj-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 14px;
+      margin-bottom: 20px;
+    }
+    .proj-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px;
+      text-align: center;
+    }
+    .proj-card .horizon { font-size: 0.75rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 1px; margin-bottom: 6px; }
+    .proj-card .year-label { font-size: 1.8rem; font-weight: 800; color: var(--accent); line-height: 1; }
+    .proj-card .year-sub { font-size: 0.75rem; color: var(--text-muted); margin-bottom: 14px; }
+    .proj-scenarios { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
+    .proj-scenario { display: flex; justify-content: space-between; align-items: center; padding: 6px 10px; border-radius: 6px; }
+    .proj-scenario.conservative { background: rgba(210,166,121,.1); }
+    .proj-scenario.moderate     { background: rgba(88,166,255,.1); }
+    .proj-scenario.optimistic   { background: rgba(63,185,80,.1); }
+    .proj-scenario .sc-label { font-size: 0.72rem; color: var(--text-muted); }
+    .proj-scenario .sc-value { font-size: 0.88rem; font-weight: 700; }
+    .proj-scenario.conservative .sc-value { color: var(--accent4); }
+    .proj-scenario.moderate     .sc-value { color: var(--accent); }
+    .proj-scenario.optimistic   .sc-value { color: var(--up); }
+
+    .proj-legend {
+      display: flex;
+      gap: 20px;
+      margin-bottom: 16px;
+      flex-wrap: wrap;
+    }
+    .legend-item { display: flex; align-items: center; gap: 6px; font-size: 0.8rem; color: var(--text-muted); }
+    .legend-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+
+    /* ── Disclaimer ── */
+    .disclaimer {
+      background: rgba(247,129,102,.05);
+      border: 1px solid rgba(247,129,102,.2);
+      border-radius: 8px;
+      padding: 14px 18px;
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      line-height: 1.7;
+      margin-top: 48px;
+    }
+    .disclaimer strong { color: var(--accent3); }
+
+    /* ── Responsive ── */
+    @media (max-width: 900px) {
+      .calc-layout { grid-template-columns: 1fr; }
+      .calc-results { grid-template-columns: 1fr 1fr; }
+      .proj-grid { grid-template-columns: repeat(2, 1fr); }
+      .hist-grid { grid-template-columns: 1fr; }
+      .card-grid.cols-3 { grid-template-columns: 1fr; }
+      .card-grid.cols-4 { grid-template-columns: 1fr 1fr; }
+      .snapshot-main { flex-direction: column; align-items: flex-start; gap: 16px; }
+      .snapshot-divider { width: 100%; height: 1px; }
+    }
+    @media (max-width: 600px) {
+      main { padding: 20px 16px; }
+      .card-grid.cols-4 { grid-template-columns: 1fr; }
+      .calc-results { grid-template-columns: 1fr; }
+      .proj-grid { grid-template-columns: 1fr; }
+      .snapshot-price { font-size: 2.2rem; }
+      header { padding: 18px 20px; }
+      header h1 { font-size: 1.2rem; }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="logo">S&P</div>
+  <div>
+    <h1>S&P 500 Analysis Dashboard</h1>
+    <p>Historical performance, investment scenarios &amp; future projections</p>
+  </div>
+  <div class="header-badge">As of March 2026</div>
+</header>
+
+<main>
+
+  <!-- ══════════════════════════════════════
+       SECTION 1 — CURRENT SNAPSHOT
+  ══════════════════════════════════════ -->
+  <section id="snapshot">
+    <div class="section-title">Current Snapshot</div>
+
+    <div class="snapshot-main">
+      <div>
+        <div class="snapshot-index-name">S&amp;P 500 Index · SPX</div>
+        <div class="snapshot-price" id="snap-price">5,480.21</div>
+        <div class="snapshot-change">
+          <span class="badge down" id="snap-daily">▼ −71.34 (−1.29%) Today</span>
+          <span class="badge down" id="snap-ytd">▼ −390.29 (−6.64%) YTD</span>
+        </div>
+      </div>
+      <div class="snapshot-divider"></div>
+      <div class="snapshot-meta">
+        <div class="meta-row">
+          <div class="meta-item">
+            <label>52-Week High</label>
+            <span>6,147.43</span>
+          </div>
+          <div class="meta-item">
+            <label>52-Week Low</label>
+            <span>4,953.56</span>
+          </div>
+          <div class="meta-item">
+            <label>Year-End 2025</label>
+            <span>5,870.50</span>
+          </div>
+        </div>
+        <div class="meta-row">
+          <div class="meta-item">
+            <label>Avg Annual Return (10yr)</label>
+            <span style="color: var(--up)">+10.4%</span>
+          </div>
+          <div class="meta-item">
+            <label>Avg Annual Return (30yr)</label>
+            <span style="color: var(--up)">+10.7%</span>
+          </div>
+          <div class="meta-item">
+            <label>Dividend Yield</label>
+            <span>1.32%</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card-grid cols-4">
+      <div class="card stat-card">
+        <div class="label">Current Price</div>
+        <div class="value">5,480</div>
+        <div class="sub">Mar 31, 2026</div>
+      </div>
+      <div class="card stat-card">
+        <div class="label">Daily Change</div>
+        <div class="value down" style="color:var(--down)">−1.29%</div>
+        <div class="sub">−71.34 points</div>
+      </div>
+      <div class="card stat-card">
+        <div class="label">YTD Performance</div>
+        <div class="value" style="color:var(--down)">−6.64%</div>
+        <div class="sub">vs. Jan 1, 2026</div>
+      </div>
+      <div class="card stat-card">
+        <div class="label">Market Cap</div>
+        <div class="value">~$44T</div>
+        <div class="sub">Total S&amp;P 500</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ══════════════════════════════════════
+       SECTION 2 — HISTORICAL PERFORMANCE
+  ══════════════════════════════════════ -->
+  <section id="historical">
+    <div class="section-title">Historical Performance</div>
+
+    <div class="hist-grid" id="hist-cards">
+      <!-- filled by JS -->
+    </div>
+
+    <div class="chart-container">
+      <div class="chart-title">S&amp;P 500 Price History — 2016 to 2026</div>
+      <canvas id="historicalChart"></canvas>
+    </div>
+  </section>
+
+  <!-- ══════════════════════════════════════
+       SECTION 3 — INVESTMENT CALCULATOR
+  ══════════════════════════════════════ -->
+  <section id="calculator">
+    <div class="section-title">Investment Calculator</div>
+
+    <div class="calc-layout">
+      <div class="calc-input-card">
+        <h3>Enter Investment Amount</h3>
+        <p>See what your investment would be worth based on actual S&amp;P 500 returns.</p>
+
+        <div class="input-group">
+          <label>Investment Amount</label>
+          <div class="input-wrap">
+            <span class="input-prefix">$</span>
+            <input type="number" id="investAmount" value="10000" min="1" placeholder="10000" />
+          </div>
+        </div>
+
+        <button class="calc-btn" onclick="calculate()">Calculate Returns</button>
+
+        <div style="margin-top:18px; padding:14px; background:var(--surface2); border-radius:8px; font-size:0.78rem; color:var(--text-muted); line-height:1.7;">
+          <strong style="color:var(--text)">Data used:</strong><br>
+          · Current (Mar 2026): <strong style="color:var(--text)">5,480</strong><br>
+          · 5 years ago (Mar 2021): <strong style="color:var(--text)">3,958</strong><br>
+          · 10 years ago (Mar 2016): <strong style="color:var(--text)">2,035</strong>
+        </div>
+      </div>
+
+      <div class="calc-results" id="calcResults">
+        <!-- filled by JS -->
+      </div>
+    </div>
+  </section>
+
+  <!-- ══════════════════════════════════════
+       SECTION 4 — FUTURE PROJECTIONS
+  ══════════════════════════════════════ -->
+  <section id="projections">
+    <div class="section-title">Future Projections</div>
+
+    <div style="margin-bottom:16px; padding:14px 18px; background:var(--surface2); border: 1px solid var(--border); border-radius:8px; font-size:0.82rem; color:var(--text-muted);">
+      Projections based on investing <strong style="color:var(--text)" id="projLabel">$10,000</strong> today,
+      using historical average annual return scenarios.
+      <span style="margin-left:8px; color:var(--accent4)">Conservative: 7%</span> ·
+      <span style="color:var(--accent)">Moderate: 9%</span> ·
+      <span style="color:var(--up)">Optimistic: 11%</span>
+    </div>
+
+    <div class="proj-grid" id="projCards">
+      <!-- filled by JS -->
+    </div>
+
+    <div class="chart-container">
+      <div class="chart-title">Projected Growth Over Time</div>
+      <div class="proj-legend">
+        <div class="legend-item"><div class="legend-dot" style="background:#d2a679"></div>Conservative (7%/yr)</div>
+        <div class="legend-item"><div class="legend-dot" style="background:#58a6ff"></div>Moderate (9%/yr)</div>
+        <div class="legend-item"><div class="legend-dot" style="background:#3fb950"></div>Optimistic (11%/yr)</div>
+      </div>
+      <canvas id="projectionChart"></canvas>
+    </div>
+  </section>
+
+  <div class="disclaimer">
+    <strong>Disclaimer:</strong> This dashboard uses approximate historical S&amp;P 500 data for educational and illustrative purposes only.
+    Past performance is not indicative of future results. The S&amp;P 500 index values shown are approximate closing prices.
+    This tool does not account for taxes, inflation, investment fees, or dividends unless otherwise noted.
+    <strong>This is not financial advice.</strong> Consult a licensed financial advisor before making investment decisions.
+  </div>
+
+</main>
+
+<script>
+// ─── Historical Data ───────────────────────────────────────────────────────────
+const CURRENT    = 5480.21;
+const PRICE_1Y   = 5611.85;   // March 2025
+const PRICE_5Y   = 3958.44;   // March 2021
+const PRICE_10Y  = 2035.12;   // March 2016
+
+// Monthly approximate data for the chart (yearly endpoints + key events)
+const histLabels = [
+  'Jan 2016','Jul 2016','Jan 2017','Jul 2017',
+  'Jan 2018','Jul 2018','Jan 2019','Jul 2019',
+  'Jan 2020','Apr 2020','Jul 2020','Jan 2021','Jul 2021',
+  'Jan 2022','Jul 2022','Jan 2023','Jul 2023',
+  'Jan 2024','Jul 2024','Jan 2025','Jul 2025',
+  'Jan 2026','Mar 2026'
+];
+const histPrices = [
+  1940, 2173, 2278, 2470,
+  2789, 2816, 2506, 2980,
+  3230, 2585, 3271, 3714, 4387,
+  4677, 3785, 3970, 4588,
+  4845, 5460, 5762, 5584,
+  5870, 5480
+];
+
+// ─── Section 1: Snapshot already in HTML ──────────────────────────────────────
+
+// ─── Section 2: Historical Cards ──────────────────────────────────────────────
+function pct(from, to) { return ((to - from) / from * 100).toFixed(2); }
+function fmt(n) { return n.toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2}); }
+function fmtDollars(n) {
+  if (n >= 1e6) return '$' + (n/1e6).toFixed(2) + 'M';
+  if (n >= 1e3) return '$' + (n/1e3).toFixed(2) + 'K';
+  return '$' + n.toFixed(2);
+}
+
+const histPeriods = [
+  { label: '1 Year Ago', period: 'March 2025', price: PRICE_1Y },
+  { label: '5 Years Ago', period: 'March 2021', price: PRICE_5Y },
+  { label: '10 Years Ago', period: 'March 2016', price: PRICE_10Y },
+];
+
+const histCards = document.getElementById('hist-cards');
+histPeriods.forEach(h => {
+  const change = CURRENT - h.price;
+  const changePct = +pct(h.price, CURRENT);
+  const isUp = change >= 0;
+  histCards.innerHTML += `
+    <div class="hist-card">
+      <div class="period">${h.label} · ${h.period}</div>
+      <div class="then-price">Then: $${fmt(h.price)}</div>
+      <div class="change-pct ${isUp ? 'up' : 'down'}" style="color:var(--${isUp?'up':'down'})">
+        ${isUp ? '+' : ''}${changePct}%
+      </div>
+      <div class="change-pts">${isUp ? '+' : ''}${fmt(change)} pts since ${h.period}</div>
+      <div style="margin-top:10px; font-size:0.78rem; color:var(--text-muted)">
+        Current: <strong style="color:var(--text)">$${fmt(CURRENT)}</strong>
+      </div>
+    </div>`;
+});
+
+// ─── Historical Chart ──────────────────────────────────────────────────────────
+const ctxHist = document.getElementById('historicalChart').getContext('2d');
+
+// Gradient fill
+const gradHist = ctxHist.createLinearGradient(0, 0, 0, 320);
+gradHist.addColorStop(0, 'rgba(88,166,255,0.25)');
+gradHist.addColorStop(1, 'rgba(88,166,255,0.01)');
+
+new Chart(ctxHist, {
+  type: 'line',
+  data: {
+    labels: histLabels,
+    datasets: [{
+      label: 'S&P 500',
+      data: histPrices,
+      borderColor: '#58a6ff',
+      backgroundColor: gradHist,
+      borderWidth: 2.5,
+      pointRadius: 3,
+      pointHoverRadius: 6,
+      pointBackgroundColor: '#58a6ff',
+      tension: 0.35,
+      fill: true,
+    }]
+  },
+  options: {
+    responsive: true,
+    maintainAspectRatio: true,
+    interaction: { mode: 'index', intersect: false },
+    plugins: {
+      legend: { display: false },
+      tooltip: {
+        backgroundColor: '#1c2230',
+        borderColor: '#30363d',
+        borderWidth: 1,
+        titleColor: '#e6edf3',
+        bodyColor: '#8b949e',
+        callbacks: {
+          label: ctx => ` $${ctx.raw.toLocaleString()}`
+        }
+      }
+    },
+    scales: {
+      x: {
+        ticks: { color: '#8b949e', maxRotation: 45, font: { size: 11 } },
+        grid: { color: 'rgba(48,54,61,0.6)' },
+        border: { color: '#30363d' }
+      },
+      y: {
+        ticks: {
+          color: '#8b949e',
+          font: { size: 11 },
+          callback: v => '$' + v.toLocaleString()
+        },
+        grid: { color: 'rgba(48,54,61,0.6)' },
+        border: { color: '#30363d' }
+      }
+    }
+  }
+});
+
+// ─── Section 3: Investment Calculator ─────────────────────────────────────────
+function calculate() {
+  const amt = parseFloat(document.getElementById('investAmount').value) || 10000;
+
+  const today_val  = amt; // buy today = what you put in
+  const gain5      = amt * (CURRENT / PRICE_5Y);
+  const gain10     = amt * (CURRENT / PRICE_10Y);
+
+  const pct5  = pct(PRICE_5Y, CURRENT);
+  const pct10 = pct(PRICE_10Y, CURRENT);
+
+  const scenarios = [
+    {
+      label: 'Invest Today',
+      sub: 'Buy at current price',
+      investedAt: `$${fmt(CURRENT)} (today)`,
+      value: today_val,
+      gain: 0,
+      pctGain: '0.00',
+      note: 'Starting value',
+      cls: 'highlight',
+    },
+    {
+      label: 'Had Invested 5 Years Ago',
+      sub: 'March 2021 → Today',
+      investedAt: `$${fmt(PRICE_5Y)} / unit`,
+      value: gain5,
+      gain: gain5 - amt,
+      pctGain: pct5,
+      note: '~10.4% avg annual return',
+      cls: '',
+    },
+    {
+      label: 'Had Invested 10 Years Ago',
+      sub: 'March 2016 → Today',
+      investedAt: `$${fmt(PRICE_10Y)} / unit`,
+      value: gain10,
+      gain: gain10 - amt,
+      pctGain: pct10,
+      note: '~10.4% avg annual return',
+      cls: '',
+    }
+  ];
+
+  const el = document.getElementById('calcResults');
+  el.innerHTML = scenarios.map(s => {
+    const isGain = s.gain >= 0;
+    const gainStr = s.gain === 0
+      ? '<span style="color:var(--text-muted)">Enter the market today</span>'
+      : `<span style="color:var(--${isGain?'up':'down'})">${isGain?'+':''}${fmtDollars(s.gain)} profit</span>`;
+    return `
+      <div class="result-card ${s.cls}">
+        <div class="scenario">${s.label}</div>
+        <div class="invested-at">${s.sub}</div>
+        <div class="result-value" style="color:var(--${s.gain>0?'up':s.gain===0?'accent':'down'})">${fmtDollars(s.value)}</div>
+        <div class="result-gain">${gainStr}</div>
+        <div class="result-pct">${s.gain !== 0 ? `+${s.pctGain}% total return` : s.note}</div>
+      </div>`;
+  }).join('');
+
+  // update projection label
+  document.getElementById('projLabel').textContent = '$' + (+amt).toLocaleString();
+  updateProjections(amt);
+}
+
+// ─── Section 4: Projections ────────────────────────────────────────────────────
+const PROJ_HORIZONS = [5, 10, 20, 30];
+const RATES = { conservative: 0.07, moderate: 0.09, optimistic: 0.11 };
+
+function projValue(principal, rate, years) {
+  return principal * Math.pow(1 + rate, years);
+}
+
+let projChart = null;
+
+function updateProjections(principal) {
+  // Cards
+  const el = document.getElementById('projCards');
+  el.innerHTML = PROJ_HORIZONS.map(yr => {
+    const con = projValue(principal, RATES.conservative, yr);
+    const mod = projValue(principal, RATES.moderate, yr);
+    const opt = projValue(principal, RATES.optimistic, yr);
+    const futYear = 2026 + yr;
+    return `
+      <div class="proj-card">
+        <div class="horizon">In ${yr} Years</div>
+        <div class="year-label">${futYear}</div>
+        <div class="year-sub">Starting $${principal.toLocaleString()}</div>
+        <div class="proj-scenarios">
+          <div class="proj-scenario conservative">
+            <span class="sc-label">Conservative 7%</span>
+            <span class="sc-value">${fmtDollars(con)}</span>
+          </div>
+          <div class="proj-scenario moderate">
+            <span class="sc-label">Moderate 9%</span>
+            <span class="sc-value">${fmtDollars(mod)}</span>
+          </div>
+          <div class="proj-scenario optimistic">
+            <span class="sc-label">Optimistic 11%</span>
+            <span class="sc-value">${fmtDollars(opt)}</span>
+          </div>
+        </div>
+      </div>`;
+  }).join('');
+
+  // Chart
+  const years = Array.from({length: 31}, (_, i) => i);
+  const labels = years.map(y => y === 0 ? 'Now' : `+${y}yr`);
+
+  const conData = years.map(y => projValue(principal, RATES.conservative, y));
+  const modData = years.map(y => projValue(principal, RATES.moderate, y));
+  const optData = years.map(y => projValue(principal, RATES.optimistic, y));
+
+  if (projChart) projChart.destroy();
+  const ctxProj = document.getElementById('projectionChart').getContext('2d');
+
+  const gradCon = ctxProj.createLinearGradient(0, 0, 0, 380);
+  gradCon.addColorStop(0, 'rgba(210,166,121,0.15)'); gradCon.addColorStop(1, 'rgba(210,166,121,0.01)');
+  const gradMod = ctxProj.createLinearGradient(0, 0, 0, 380);
+  gradMod.addColorStop(0, 'rgba(88,166,255,0.15)');  gradMod.addColorStop(1, 'rgba(88,166,255,0.01)');
+  const gradOpt = ctxProj.createLinearGradient(0, 0, 0, 380);
+  gradOpt.addColorStop(0, 'rgba(63,185,80,0.15)');   gradOpt.addColorStop(1, 'rgba(63,185,80,0.01)');
+
+  projChart = new Chart(ctxProj, {
+    type: 'line',
+    data: {
+      labels,
+      datasets: [
+        {
+          label: 'Conservative (7%)',
+          data: conData,
+          borderColor: '#d2a679',
+          backgroundColor: gradCon,
+          borderWidth: 2,
+          pointRadius: 0,
+          pointHoverRadius: 5,
+          tension: 0.4,
+          fill: true,
+        },
+        {
+          label: 'Moderate (9%)',
+          data: modData,
+          borderColor: '#58a6ff',
+          backgroundColor: gradMod,
+          borderWidth: 2,
+          pointRadius: 0,
+          pointHoverRadius: 5,
+          tension: 0.4,
+          fill: true,
+        },
+        {
+          label: 'Optimistic (11%)',
+          data: optData,
+          borderColor: '#3fb950',
+          backgroundColor: gradOpt,
+          borderWidth: 2,
+          pointRadius: 0,
+          pointHoverRadius: 5,
+          tension: 0.4,
+          fill: true,
+        }
+      ]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: true,
+      interaction: { mode: 'index', intersect: false },
+      plugins: {
+        legend: {
+          display: true,
+          labels: { color: '#8b949e', font: { size: 12 }, boxWidth: 12, padding: 20 }
+        },
+        tooltip: {
+          backgroundColor: '#1c2230',
+          borderColor: '#30363d',
+          borderWidth: 1,
+          titleColor: '#e6edf3',
+          bodyColor: '#8b949e',
+          callbacks: {
+            label: ctx => ` ${ctx.dataset.label}: ${fmtDollars(ctx.raw)}`
+          }
+        }
+      },
+      scales: {
+        x: {
+          ticks: {
+            color: '#8b949e',
+            font: { size: 11 },
+            maxTicksLimit: 16,
+          },
+          grid: { color: 'rgba(48,54,61,0.5)' },
+          border: { color: '#30363d' }
+        },
+        y: {
+          ticks: {
+            color: '#8b949e',
+            font: { size: 11 },
+            callback: v => {
+              if (v >= 1e6) return '$' + (v/1e6).toFixed(1) + 'M';
+              if (v >= 1e3) return '$' + (v/1e3).toFixed(0) + 'K';
+              return '$' + v;
+            }
+          },
+          grid: { color: 'rgba(48,54,61,0.5)' },
+          border: { color: '#30363d' }
+        }
+      }
+    }
+  });
+}
+
+// ─── Init ──────────────────────────────────────────────────────────────────────
+calculate();
+
+// Re-calculate on Enter key
+document.getElementById('investAmount').addEventListener('keydown', e => {
+  if (e.key === 'Enter') calculate();
+});
+</script>
+</body>
+</html>
